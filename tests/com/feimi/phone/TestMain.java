@@ -1,5 +1,7 @@
 package com.feimi.phone;
 
+import com.feimi.common.adb.AdbClient;
+
 import java.io.ByteArrayInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;

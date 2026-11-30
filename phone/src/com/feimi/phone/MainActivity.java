@@ -27,6 +27,8 @@ import android.widget.TextView;
 
 import java.io.IOException;
 import java.io.InputStream;
+import com.feimi.common.adb.AdbClient;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -146,11 +148,10 @@ public class MainActivity extends Activity {
                 + "影响车机系统稳定性。本工具本身不修改车机系统组件、不关闭任何校验器。\n\n"
                 + "【驾驶风险】\n请在车辆停稳、挂 P 挡时操作。行车中操作或观看第三方应用内容会分散注意力，"
                 + "可能造成交通事故，后果自负。\n\n"
-                + "【保修风险】\n车辆厂家可能对“因第三方应用导致的故障”不予保修。本工具只做 ADB 装机、屏幕空间授权"
-                + "与音源接入（走系统媒体中心接口），不越权、不破解，但装车行为本身仍可能引起保修争议，请自行评估。\n\n"
+                + "【保修风险】\n车辆厂家可能对“因第三方应用导致的故障”不予保修。本工具只做 ADB 装机与屏幕空间授权，"
+                + "不越权、不破解，但装车行为本身仍可能引起保修争议，请自行评估。\n\n"
                 + "【数据与隐私】\n手机端不联网、不上传任何数据，装机与授权只在你手机与车机之间完成。"
-                + "车机端 App 默认不联网；歌词与封面全部取自本机播放器的媒体会话。"
-                + "仅在手动开启歌词在线兜底时，才会用歌名 / 歌手查询，请求不含车机标识、位置或个人信息。\n\n"
+                + "车机端 App 不收集、不上传个人数据；手机上传安装只在你连接的热点局域网内提供页面。\n\n"
                 + "点击“我已阅读并同意”表示你已理解并自行承担上述风险。";
         new AlertDialog.Builder(this)
                 .setTitle("使用前请阅读")
@@ -380,8 +381,8 @@ public class MainActivity extends Activity {
         c.addView(spaceGroup);
 
         LinearLayout c2 = card(root, "车机端 App（内置）",
-                "车机端 App 负责三件事：音乐接入媒体中心（默认开启）、万物全屏悬浮球（默认关闭）、手机上传安装。"
-                        + "装完会自动授权并打开车机端控制台。");
+                "车机端 App 提供万物全屏悬浮球（默认关闭）、手机上传安装（实验）"
+                        + "与多手柄接入（实验，默认关闭）。装完会自动授权并打开车机端控制台。");
         c2.addView(btn("一键安装车机端 App", "#238636", new Runnable() {
             public void run() { installBuiltin(); }
         }));
@@ -402,8 +403,7 @@ public class MainActivity extends Activity {
         c2.addView(gap(8));
         TextView cfgTip = new TextView(this);
         cfgTip.setText("装后配置 = 悬浮窗授权（供悬浮球开关）+ 安装未知应用（供手机上传安装）"
-                + "+ 通知使用权（音源接入靠它读播放状态）+ 打开车机端控制台。"
-                + "悬浮球不会自动开，要全屏时在车机端控制台打开开关。");
+                + "+ 打开车机端控制台。悬浮球不会自动开，要全屏时在车机端控制台打开开关。");
         cfgTip.setTextColor(Color.parseColor("#7A8894"));
         cfgTip.setTextSize(12);
         c2.addView(cfgTip);
@@ -1297,15 +1297,13 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * 车机端装后配置：把「音源接入」这条链路一次配通，然后打开车机端控制台。
+     * 车机端装后配置：把悬浮球、手机上传安装所需的授权一次配通，然后打开车机端控制台。
      *
-     * 四条命令各有各的必要性：
+     * 三条命令各有各的必要性：
      *  ① 悬浮窗（appops）：万物全屏靠悬浮球在"别的 App 前台"时发起搬屏，先预授权，
      *     之后在车机端开悬浮球开关时不再弹系统对话框（权限给了 ≠ 已经启用）；
      *  ② 安装未知应用（appops）：车机端「手机上传安装」走 PackageInstaller 会话，没这个授权装不上；
-     *  ③ 通知使用权：落雪没有 MediaBrowserService，音源代理只能靠 NotificationListenerService 读
-     *     MediaSession，没有它媒体中心拿不到歌名 / 封面 / 歌词；
-     *  ④ 打开车机端控制台：按偏好拉起音源接入（默认开启），并把接入自检状态直接摆在车机屏幕上。
+     *  ③ 打开车机端控制台：把当前授权状态与全屏状态直接摆在车机屏幕上。
      *
      * 不主动启动悬浮球服务 —— 悬浮球默认关闭，属于"用户要才给"的功能。
      */
@@ -1315,26 +1313,16 @@ public class MainActivity extends Activity {
                     + " SYSTEM_ALERT_WINDOW allow 2>&1", 30000).trim();
             String r2 = sh("appops set --user " + uid + " " + CAR_PKG
                     + " REQUEST_INSTALL_PACKAGES allow 2>&1", 30000).trim();
-            String r3 = sh("cmd notification allow_listener " + CAR_PKG
-                    + "/" + CAR_PKG + ".proxy.SessionWatcher 2>&1", 30000).trim();
-            // 通知使用权是否真的生效，以系统里的已启用列表为准（allow_listener 在部分固件上会被拦）
-            String enabled = sh("settings --user " + uid
-                    + " get secure enabled_notification_listeners 2>&1", 30000).trim();
-            boolean listenerOk = enabled.contains(CAR_PKG);
-            String r4 = sh("am start --user " + uid + " -n " + CAR_PKG + "/" + CAR_PKG + ".MainActivity 2>&1", 30000).trim();
+            String r3 = sh("am start --user " + uid + " -n " + CAR_PKG + "/" + CAR_PKG + ".MainActivity 2>&1", 30000).trim();
             log("装后配置：\n"
                     + "· 授权悬浮窗 → " + nz(r1) + "\n"
                     + "· 授权安装未知应用 → " + nz(r2) + "\n"
-                    + "· 通知使用权 → " + (listenerOk ? "已授予" : "未生效（" + nz(r3) + "）") + "\n"
-                    + "· 打开车机端控制台 → " + nz(r4) + "\n"
-                    + (listenerOk ? "" : "⚠️ 通知使用权没自动给上：请在车机上打开「飞谧车机助手」，"
-                    + "到 系统设置 → 通知 → 通知使用权 里勾选本应用，否则媒体中心看不到歌名 / 歌词。\n")
-                    + "接下来：音乐接入默认已开，车机端控制台里能看到接入自检与自检状态；"
-                    + "需要万物全屏时在控制台打开悬浮球开关，点屏幕边缘圆球全屏当前页面。");
+                    + "· 打开车机端控制台 → " + nz(r3) + "\n"
+                    + "接下来：需要万物全屏时在控制台打开悬浮球开关，点屏幕边缘圆球全屏当前页面；"
+                    + "需要手机上传安装时在控制台启动上传服务。");
         } catch (Exception e) {
             log("装后配置异常：" + e.getMessage()
-                    + "\n可在车机端打开「飞谧车机助手」，点「授权悬浮窗」，"
-                    + "并在系统设置里给它通知使用权（音源接入需要）。");
+                    + "\n可在车机端打开「飞谧车机助手」，点「授权悬浮窗」完成悬浮窗授权。");
         }
     }
 

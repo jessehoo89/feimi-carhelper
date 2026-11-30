@@ -53,10 +53,17 @@ build_module() {
     --java "$work/gen" --auto-add-overlay >/dev/null
 
   find "$dir/src" "$work/gen" -name '*.java' > "$work/srcs.txt"
+  if [ -d "$ROOT/shared/src" ]; then
+    find "$ROOT/shared/src" -name '*.java' >> "$work/srcs.txt"
+  fi
+  set +e
   javac -nowarn -source 8 -target 8 -bootclasspath "$AJAR" -classpath "$AJAR" \
-    -encoding UTF-8 -d "$work/classes" @"$work/srcs.txt" 2>&1 \
-    | grep -viE "warning|警告|^note|bootstrap" || true
-  [ -d "$work/classes/com" ] || { echo "  !! 编译失败"; exit 1; }
+    -encoding UTF-8 -d "$work/classes" @"$work/srcs.txt" > "$work/javac.log" 2>&1
+  JAVAC_RC=$?
+  set -e
+  grep -viE "warning|警告|^note|bootstrap" "$work/javac.log" || true
+  [ "$JAVAC_RC" -eq 0 ] || { echo "  !! 编译失败（javac rc=$JAVAC_RC，详见 $work/javac.log）"; tail -20 "$work/javac.log"; exit 1; }
+  [ -d "$work/classes/com" ] || { echo "  !! 编译失败（无 classes 输出）"; exit 1; }
 
   find "$work/classes" -name '*.class' > "$work/classes.txt"
   "$BT/d8" --lib "$AJAR" --min-api 24 --output "$work/dex" @"$work/classes.txt" >/dev/null
@@ -74,6 +81,13 @@ build_module() {
     --v4-signing-enabled false \
     --out "$dest/$name.apk" "$work/aligned.apk"
   echo "   -> $dest/$name.apk  ($(stat -c%s "$dest/$name.apk") bytes)"
+
+  if [ "$name" = "feimi-car" ]; then
+    unzip -l "$dest/$name.apk" | grep -q 'classes2.dex' \
+      && { echo "  !! 车机 APK 出现 classes2.dex（禁止）"; exit 1; }
+    unzip -l "$dest/$name.apk" | grep -q 'assets/gamepad/arm64-v8a/feimi_uhid_pad' \
+      || { echo "  !! 车机 APK 缺少自研 helper 资产"; exit 1; }
+  fi
 }
 
 # 把车机端中间产物装进手机端 assets（不许手工维护）
@@ -96,8 +110,14 @@ verify_delivery() {
   [ -f "$OUT/feimi-phone.apk" ] || { echo "!! 未产出交付物 $OUT/feimi-phone.apk"; exit 1; }
   unzip -l "$OUT/feimi-phone.apk" | grep -q 'assets/feimi-car.apk' \
     || { echo "!! 手机端 APK 未内置车机端 assets/feimi-car.apk，不可交付"; exit 1; }
+  local embedded stage_sha
+  embedded=$(unzip -p "$OUT/feimi-phone.apk" assets/feimi-car.apk | sha256sum | cut -d' ' -f1)
+  stage_sha=$(sha256sum "$STAGE/feimi-car.apk" | cut -d' ' -f1)
+  [ "$embedded" = "$stage_sha" ] \
+    || { echo "!! 内嵌车机 APK 与本次构建不一致（$embedded != $stage_sha）"; exit 1; }
   echo
   echo "== 交付产物（唯一）=="
+  echo "sha256: $(sha256sum "$OUT/feimi-phone.apk" | cut -d' ' -f1)"
   ls -l "$OUT/feimi-phone.apk"
   echo "（车机端 APK 为中间产物：build/stage/feimi-car.apk，不对外交付）"
 }

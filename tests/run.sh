@@ -7,15 +7,16 @@ T="$ROOT/tests"
 PORT="${1:-15999}"
 KEYS="$T/client_keys.txt"
 MOCKKEYS="$T/mock_keys.txt"
+OUTDIR="$T/out/adb"
+rm -rf "$OUTDIR"; mkdir -p "$OUTDIR"
 cd "$T"
-rm -rf out; mkdir -p out
-javac -nowarn -d out android/util/Base64.java   "$ROOT/phone/src/com/feimi/phone/AdbClient.java"   com/feimi/phone/TestMain.java
+javac -nowarn -d "$OUTDIR" android/util/Base64.java   "$ROOT/shared/src/com/feimi/common/adb/AdbClient.java"   com/feimi/phone/TestMain.java
 rm -f "$KEYS" "$MOCKKEYS" adbd.log java.log java2.log adbd2.log
 setsid python3 mock_adbd.py "$PORT" "$MOCKKEYS" > adbd.log 2>&1 < /dev/null &
 MOCK=$!
 sleep 1
 set +e
-java -cp out com.feimi.phone.TestMain "$PORT" "$KEYS" > java.log 2>&1
+java -cp "$OUTDIR" com.feimi.phone.TestMain "$PORT" "$KEYS" > java.log 2>&1
 RC=$?
 kill -9 $MOCK 2>/dev/null || true
 wait $MOCK 2>/dev/null || true
@@ -26,7 +27,7 @@ MOCK_LEGACY_ONLY=1 setsid python3 mock_adbd.py "$((PORT+1))" "$MOCKKEYS" > adbd2
 MOCK2=$!
 sleep 1
 set +e
-java -cp out com.feimi.phone.TestMain "$((PORT+1))" "$KEYS" legacy > java2.log 2>&1
+java -cp "$OUTDIR" com.feimi.phone.TestMain "$((PORT+1))" "$KEYS" legacy > java2.log 2>&1
 RC2=$?
 kill -9 $MOCK2 2>/dev/null || true
 wait $MOCK2 2>/dev/null || true

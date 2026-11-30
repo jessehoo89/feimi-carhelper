@@ -6,13 +6,14 @@ import android.content.Intent;
 import android.os.Build;
 import android.provider.Settings;
 
-import com.feimi.car.proxy.ProxyConfig;
-import com.feimi.car.proxy.ProxyService;
+import com.feimi.car.gamepad.AndroidPrefs;
+import com.feimi.car.gamepad.GamepadConfig;
+import com.feimi.car.gamepad.GamepadService;
 
 /**
- * 开机自启：让"音乐接入媒体中心"默认常驻，不用每次上车手动点。
+ * 开机自启：按用户偏好恢复多手柄与全屏悬浮球。
  *
- * 只在用户没有手动关掉接入（ProxyConfig.enabled）时才拉起；关掉后重启也保持关闭。
+ * 两项都默认关闭，只有用户显式打开过才会在开机后拉起。
  */
 public class BootReceiver extends BroadcastReceiver {
 
@@ -21,14 +22,13 @@ public class BootReceiver extends BroadcastReceiver {
         String a = intent == null ? "null" : String.valueOf(intent.getAction());
         U.log("BootReceiver: " + a);
         try {
-            ProxyConfig.init(context);
-            if (ProxyConfig.enabled()) {
-                ProxyService.start(context);
-            } else {
-                U.log("音乐接入已关闭，开机不拉起");
+            // 多手柄默认关闭：只有用户显式开过才自启；开机不改变原行为
+            if (new GamepadConfig(new AndroidPrefs(context)).enabled()) {
+                GamepadService.start(context);
+                U.log("多手柄偏好为开，已自启");
             }
             // 悬浮球默认不启用：只有用户打开过（偏好为 true）才自启
-            if (ProxyConfig.ballEnabled()) {
+            if (CarPrefs.ballEnabled(context)) {
                 if (Build.VERSION.SDK_INT < 23
                         || Settings.canDrawOverlays(context)) {
                     context.startService(new Intent(context, FullscreenService.class));
