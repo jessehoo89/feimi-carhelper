@@ -1,7 +1,6 @@
 name: build-apk
 
-# 本仓库只提供源代码，不提供预编译安装包。
-# 想要成品：fork → Actions → 手动 Run workflow → 下载 Artifacts。
+# 发布包由本工作流构建；也可以 fork → Actions → 手动 Run workflow → 下载 Artifacts。
 # 不需要配置任何 secret；编译不依赖任何第三方库或预编译组件。
 
 on:

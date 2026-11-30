@@ -11,6 +11,8 @@
 
 车机端 APK 已内置在手机端里，**手机只需安装一个 App**，装完点一下「一键安装车机端 App」即可自动完成授权与配置。
 
+预编译的 `feimi-phone.apk` 见 [Releases](https://github.com/jessehoo89/feimi-carhelper/releases)；也可以按下方编译指南自行构建。
+
 > **关于车机媒体中心**：本仓库**不再包含**「音乐接入媒体中心」功能，也不再注册音源、不读取通知 / 媒体会话、不查询在线歌词。需要把音乐接进车机媒体中心、方向盘按键、HUD 歌词与封面的，请使用独立项目 **[lx-music-flyme_auto](https://github.com/jessehoo89/lx-music-flyme_auto)**——它把接入层直接做进 LX Music，不再需要额外的车机助手 APK 中转；装车仍可用本项目的 ADB 装机与空间授权。
 
 ## 功能一览
@@ -101,6 +103,6 @@ cd ../..
 - 已在领克 900 实机验证；其他车型可能适用，但不作保证
 - **从旧版升级**：若你装的是旧仓库 `carhelper` 的 1.2.x 版本，包名与签名都与 2.0.x 一致，可直接覆盖安装；更早的 `com.carhelper.phone` / `com.carhelper.fullscreen` 则不是同一个应用。请在手机上卸载旧版手机端、在车机上彻底卸载旧版车机端，再用新版重新安装；首次连接会重新弹一次「允许调试」授权框
 - **音乐接入迁移**：旧版「音乐接入媒体中心」已从本项目移除。需要该能力请改用 [lx-music-flyme_auto](https://github.com/jessehoo89/lx-music-flyme_auto)，它与本项目相互独立，也不与任何汽车厂商存在关联
-- 许可：**[GPL-3.0](LICENSE)**。你可以自由使用、修改、分发本项目，但**分发修改后的版本（无论源码还是二进制）必须同样以 GPL-3.0 开源**，并保留版权声明与许可文本。本项目**仅提供源代码**，不提供预编译安装包；需要成品可用 GitHub Actions 自行构建（见上文）
+- 许可：**[GPL-3.0](LICENSE)**。你可以自由使用、修改、分发本项目，但**分发修改后的版本（无论源码还是二进制）必须同样以 GPL-3.0 开源**，并保留版权声明与许可文本。本项目以 GPL-3.0 开源，Release 页面提供官方构建的 `feimi-phone.apk`，也可用 GitHub Actions 自行构建（见上文）
 
 详细的风险说明见 [DISCLAIMER.md](DISCLAIMER.md)。
